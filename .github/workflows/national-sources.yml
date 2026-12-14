@@ -3,11 +3,14 @@ on:
   push:
     branches: [feature/fiscal-alerts]
     paths:
-      - scripts/discover_national_sources.py
-      - scripts/crawl_national_sources.py
-      - scripts/aggregate_national_sources.py
       - .github/workflows/national-sources.yml
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'pilot or initial deep bootstrap'
+        type: choice
+        options: [bootstrap, pilot]
+        default: bootstrap
 permissions:
   contents: read
 jobs:
@@ -27,7 +30,7 @@ jobs:
   crawl:
     needs: directory
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -42,7 +45,7 @@ jobs:
         with:
           name: nationwide-directory
           path: probe-output
-      - run: python scripts/crawl_national_sources.py --pref "${{ matrix.pref }}"
+      - run: python scripts/crawl_national_sources.py --pref "${{ matrix.pref }}" --mode "${{ inputs.mode || 'bootstrap' }}"
       - uses: actions/upload-artifact@v4
         with:
           name: nationwide-crawl-${{ matrix.pref }}
