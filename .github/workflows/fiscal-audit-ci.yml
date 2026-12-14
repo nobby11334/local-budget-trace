@@ -23,7 +23,12 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: node --test tests/*.cjs
       - run: for script in dist/*.js; do node --check "$script" || exit 1; done
+      - run: python scripts/import_prefectural_finance.py
       - run: python scripts/validate_site.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prefectural-finance-validated
+          path: dist/prefectural-finance.json
   discover:
     runs-on: ubuntu-latest
     timeout-minutes: 10
