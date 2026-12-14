@@ -22,5 +22,5 @@ if __name__=='__main__':
     (p/'historical-workbooks.json').write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding='utf-8')
     for x in out:
         # Compact relevant column labels and sample values in logs.
-        cols=['O','P','Q','R','Y','AE','AJ','AK','AL','AN','AO','AR','AS','BE','BF','BQ','CM','CN','CO','CP','CQ','EF','EN','EO','EP','EU','FL','FS','FW','FZ','GA','GB','GC','GD']
+        cols=list({k for j,row in x['header'] for k,v in row.items() if any(t in v for t in ['物件費','維持補修費','扶助費','補助費等','普通建設事業費','災害復旧事業費','失業対策事業費','公債費','積立金','投資及び出資金','貸付金','繰出金','繰上充用金','議員報酬','旅費','交際費','委託料'])})
         print(json.dumps({'year':x['year'],'id':x['id'],'headers':[[j,{k:v for k,v in row.items() if k in cols}] for j,row in x['header']],'sample':x['sample'][0] if x['sample'] else None},ensure_ascii=False))
