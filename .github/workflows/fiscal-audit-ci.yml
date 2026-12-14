@@ -1,0 +1,41 @@
+name: Fiscal audit validation and source discovery
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/fiscal-alerts]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-update.txt
+      - run: python -m unittest discover -s tests -v
+      - run: node --test tests/*.cjs
+      - run: for script in dist/*.js; do node --check "$script" || exit 1; done
+      - run: python scripts/validate_site.py
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/probe_fiscal_sources.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fiscal-source-discovery
+          path: probe-output/
+          if-no-files-found: warn
