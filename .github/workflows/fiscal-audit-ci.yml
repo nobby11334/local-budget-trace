@@ -46,6 +46,7 @@ jobs:
       - run: python scripts/collect_primary_sources.py
       - run: python -m pip install pdfplumber
       - run: python scripts/probe_primary_pdf_layouts.py
+      - run: python scripts/import_chair_expenses.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
