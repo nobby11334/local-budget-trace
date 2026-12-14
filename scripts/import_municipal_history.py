@@ -35,7 +35,11 @@ def main():
         tables=list(ThreadPoolExecutor(max_workers=4).map(fetch,selected))
         for (a,ah,am),(p,ph,pm),(n,nh,nm) in zip(tables[::3],tables[1::3],tables[2::3]):
             assert set(a)==set(p)==set(n)
-            for k,col in NATURE.items():assert ''.join(str(cell(nh[10],col)).split())==k,(year,k,cell(nh[10],col))
+            nature_cols={}
+            for k in NATURE:
+                matches=[openpyxl.utils.get_column_letter(i) for i,v in enumerate(nh[10],1) if ''.join(str(v).split())==k]
+                assert len(matches)==1,(year,k,matches)
+                nature_cols[k]=matches[0]
             for k,col in DETAIL.items():assert ''.join(str(cell(nh[11],col)).split())==k,(year,k,cell(nh[11],col))
             sources[nm['url']]=nm
             assert cell(ah[10],'AO')=='歳出総額'
@@ -50,7 +54,7 @@ def main():
                 total=num(cell(r,'AO'))
                 assert total==sum(vals.values()),(year,c,total,sum(vals.values()))
                 nj,nr=n[c];assert str(r[15])==str(nr[15])
-                nature={k:num(cell(nr,col)) for k,col in NATURE.items()}
+                nature={k:num(cell(nr,col)) for k,col in nature_cols.items()}
                 assert sum(nature.values())==total,(year,c,'nature',sum(nature.values()),total)
                 detail={k:num(cell(nr,col)) for k,col in DETAIL.items()}
                 assert detail['議員報酬等']<=nature['人件費'] and sum(detail[k] for k in ('旅費','交際費','委託料'))<=nature['物件費']
