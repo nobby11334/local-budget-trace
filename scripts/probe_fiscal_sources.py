@@ -1,5 +1,5 @@
 """Read-only official-source discovery; do not publish or infer accounting data."""
-import hashlib, json, urllib.request, urllib.parse, io, zipfile, csv
+import hashlib, json, urllib.request, urllib.parse, io, zipfile, csv, collections
 from pathlib import Path
 from html.parser import HTMLParser
 OUT=Path('probe-output'); OUT.mkdir(exist_ok=True)
@@ -34,7 +34,10 @@ for key,url in SOURCES.items():
         report[key]=row
         if b.startswith(b'%PDF-'):
             row['status']='pdf-retrieved';continue
-        parser=Links();parser.feed(b.decode('utf-8',errors='replace'))
+        parser=Links()
+        try: html=b.decode('utf-8-sig')
+        except UnicodeDecodeError: html=b.decode('cp932')
+        parser.feed(html)
         links=[{'url':urllib.parse.urljoin(actual,u),'label':' '.join(t.split())} for u,t in parser.items if u]
         row['links']=links;row['status']='html-retrieved'
         if key=='prefectures':
@@ -48,6 +51,7 @@ for key,url in SOURCES.items():
                     with zipfile.ZipFile(io.BytesIO(blob)) as z:
                         result['files']=[{'name':f.filename,'bytes':f.file_size} for f in z.infolist()]
                         result['headers']={}
+                        result['profiles']={}
                         for f in z.infolist():
                             if not f.filename.lower().endswith('.csv') or f.file_size>100_000_000:continue
                             with z.open(f) as stream: sample=stream.read(8192)
@@ -56,6 +60,15 @@ for key,url in SOURCES.items():
                                 except UnicodeDecodeError:continue
                             else:continue
                             result['headers'][f.filename]=txt.splitlines()[:3]
+                            if f.filename.endswith('歳入・歳出性質・歳出目的.csv'):
+                                with z.open(f) as stream: rows=list(csv.DictReader(io.TextIOWrapper(stream,encoding=enc)))
+                                profile={'years':sorted({r['年度'] for r in rows}),'codes':sorted({r['都道府県コード'] for r in rows}),'classes':{}}
+                                for row in rows:
+                                    k=row['分類']; p=profile['classes'].setdefault(k,{})
+                                    p.setdefault(row['大項目'],set()).add(row['項目'])
+                                profile['classes']={k:{g:sorted(v) for g,v in p.items()} for k,p in profile['classes'].items()}
+                                profile['sampleFukuoka2024']=[r for r in rows if r['年度']=='2024' and r['都道府県コード']=='40']
+                                result['profiles'][f.filename]=profile
                 except Exception as e:result['error']=str(e)
     except Exception as e:report[key]={'url':url,'status':'failed','error':str(e)}
 (OUT/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
