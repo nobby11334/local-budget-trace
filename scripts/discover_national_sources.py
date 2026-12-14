@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parents[1]
 UA='LocalBudgetTrace/1.0 (+https://github.com/nobby11334/local-budget-trace)'
 DIRECTORY='https://www.soumu.go.jp/denshijiti/code.html'
-SEEDS=['https://www.soumu.go.jp/menu_sosiki/annai/soshiki/ichiran.html','https://www.soumu.go.jp/link/link01.html','https://www.soumu.go.jp/link/link02.html']
+SEEDS=['https://www.e-gov.go.jp/government-directory/local-governments.html','https://www.digital.go.jp/resources/data_local_governments','https://www.j-lis.go.jp/spd/map-search/cms_1069.html']
 PATTERNS={'council':r'議会|議員名簿','expenses':r'政務活動費|交際費|行政視察|海外視察','settlement':r'決算|主要施策|財政状況','subsidies':r'補助金|交付金|助成金','facilities':r'指定管理|公共施設|施設評価','minutes':r'会議録|議事録','audit':r'監査結果|監査委員'}
 class Links(HTMLParser):
     def __init__(self):super().__init__();self.a=None;self.links=[]
@@ -18,7 +18,7 @@ class Links(HTMLParser):
         if t=='a' and self.a is not None:self.links.append(self.a);self.a=None
 def official(url):
     p=urllib.parse.urlparse(url);h=p.hostname or ''
-    return p.scheme in ('https','http') and not p.username and not p.password and p.port in (None,80,443) and (h.endswith('.lg.jp') or h.endswith('.go.jp'))
+    return p.scheme in ('https','http') and not p.username and not p.password and p.port in (None,80,443) and (h.endswith('.lg.jp') or h.endswith('.go.jp') or h=='www.j-lis.go.jp')
 def get(url,limit=4_000_000):
     if not official(url):raise ValueError('not official government domain')
     with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':UA}),timeout=12) as r:
@@ -47,6 +47,13 @@ def main():
                 if official(url) and label:
                     result['candidates'].append({'url':url,'label':label,'source':seed,'codeCandidates':names.get(label,[]),'categories':classify(label)})
         except Exception as e:result['directory'].append({'url':seed,'status':'failed','error':str(e)})
+    # Keep every expected authority and category even when no source is found.
+    authorities=[{'code':c['code'],'name':c['name'],'pref':c['pref'],'type':'municipality'} for c in finance['cities']]
+    prefs=sorted({(c['code'][:2],c['pref']) for c in finance['cities']})
+    authorities.extend({'code':code+'000','name':name,'pref':name,'type':'prefecture'} for code,name in prefs)
+    assert len(authorities)==1788 and len({a['code'] for a in authorities})==1788
+    result['authorities']=[{**a,'categories':{k:'not-searched' for k in PATTERNS}} for a in authorities]
+    result['coverage']['expectedCategorySlots']=len(authorities)*len(PATTERNS)
     out=ROOT/'probe-output';out.mkdir(exist_ok=True)
     (out/'national-directory.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({'directory':result['directory'],'candidateLinks':len(result['candidates']),'sample':result['candidates'][:30]},ensure_ascii=False,indent=2))
