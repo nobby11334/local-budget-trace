@@ -27,6 +27,17 @@ class Links(HTMLParser):
     def handle_endtag(self,t):
         if t=='a' and self.current is not None:self.items.append(self.current);self.current=None
 report={}
+for year in range(2020,2024):
+    url=f'https://www.soumu.go.jp/iken/zaisei/r{year-2018:02}_shichouson.html'
+    try:
+        b,actual,mime=get(url)
+        parser=Links()
+        try: html=b.decode('utf-8-sig')
+        except UnicodeDecodeError: html=b.decode('cp932')
+        parser.feed(html)
+        report['municipal-'+str(year)]={'url':url,'tables':[{'url':urllib.parse.urljoin(actual,u),'label':' '.join(t.split())} for u,t in parser.items if urllib.parse.urlparse(u).path.lower().endswith(('.xlsx','.xls','.zip'))]}
+    except Exception as e:report['municipal-'+str(year)]={'url':url,'error':str(e)}
+
 for key,url in SOURCES.items():
     try:
         b,actual,mime=get(url)
