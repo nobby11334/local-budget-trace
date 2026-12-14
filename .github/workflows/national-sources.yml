@@ -5,6 +5,7 @@ on:
     paths:
       - scripts/discover_national_sources.py
       - scripts/crawl_national_sources.py
+      - scripts/aggregate_national_sources.py
       - .github/workflows/national-sources.yml
   workflow_dispatch:
 permissions:
@@ -46,3 +47,27 @@ jobs:
         with:
           name: nationwide-crawl-${{ matrix.pref }}
           path: probe-output/national-crawl-*.json
+  aggregate:
+    if: always() && needs.directory.result == 'success'
+    needs: [directory, crawl]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: nationwide-directory
+          path: probe-output
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: nationwide-crawl-*
+          path: probe-output
+      - run: python scripts/aggregate_national_sources.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nationwide-coverage
+          path: probe-output/national-coverage.json
