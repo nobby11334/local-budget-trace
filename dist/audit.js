@@ -1,0 +1,13 @@
+'use strict';
+let auditData,auditBusy=false,auditError=false;
+async function auditLoad(){if(auditBusy)return;auditBusy=true;try{const r=await fetch('audit-evidence.json');if(!r.ok)throw Error();auditData=await r.json()}catch{auditError=true}finally{auditBusy=false;if(state.tab==='audit')render()}}
+function auditView(){if(!auditData){if(!auditError)auditLoad();return '<section class="panel">'+(auditError?'資料の取得に失敗しました。':'資料を読み込み中…')+'</section>'}
+const a=auditData, money=n=>fmt(n)+'円',ratio=(a,b)=>b>0?(a/b*100-100).toFixed(1)+'%':'判定対象外';
+return `<div class="section-top"><h2>財政監査・一次資料</h2>${tag('資料の収録範囲を明示')}</div><div class="note">統計的突出、契約額の変化、基準額との比較は調査の手掛かりです。違法性や政策効果を判定しません。未収録はゼロではありません。</div>
+<section class="panel"><h3>福岡県議会：海外訪問の経費明細</h3><p>公式PDFで確認した2件のみ。総経費・内訳は原資料の千円単位を円換算。年度をまたぐ訪問は年度別決算と合算しません。</p>${a.trips.map(t=>`<details open><summary><b>${esc(t.name)} — ${money(t.total)}</b>　${esc(t.period)}</summary><div class="tablewrap"><table><tbody>${[['議員旅費',t.members],['職員旅費',t.staff],['委託費',t.contract],['当初契約額（比較用）',t.initial]].map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+money(v)+'</td></tr>').join('')}<tr><td>委託費と当初契約額の差</td><td>${money(t.contract-t.initial)}（${ratio(t.contract,t.initial)}）</td></tr></tbody></table></div><h4>宿泊費（1泊）</h4><div class="tablewrap"><table><thead><tr><th>区分</th><th>宿泊費</th><th>基準額</th><th>差率</th></tr></thead><tbody>${t.hotel.map(([k,v,b])=>'<tr><td>'+esc(k)+'</td><td>'+money(v)+'</td><td>'+money(b)+'</td><td>'+ratio(v,b)+'</td></tr>').join('')}</tbody></table></div><p class="small">原資料には規定に基づく人事課との協議・見積による選定の記載があります。基準超過だけで規定違反とは判定しません。${link(t.url+'#page='+t.page,'原資料PDF')}</p></details>`).join('')}</section>
+<section class="panel"><h3>補助費等・施設・支出先</h3><p>全国の補助費等は性質別支出アラートで比較できます。補助費等は補助金だけの金額ではありません。施設別の利用者数と維持費を同一年度・範囲で確認したデータは未収録です。</p><button class="action" id="auditSubsidies">補助費等を含む性質別アラートへ</button><p>文京区の既存事業・契約・指定管理者資料を確認できます。</p><button class="action" id="auditParties">文京区の事業・契約・支払先</button></section>
+<section class="panel"><h3>利益相反・議事録の調査</h3><p>役員兼任・補助金・議決の関係を確定できる資料は未収録です。同姓同名や役職名だけで関係を推定しません。議事録と支出明細は事業ID、年度、議案番号などで照合する必要があります。</p></section>
+<section class="panel"><h3>経年監視の収録状況</h3><p>全国の過年度歳出は原表照合前のため、支出急増・3年連続増加は未判定。文京区の一般会計詳細は年度切替可能です。全国横断アラートは既存データの自動更新後にブラウザーで再計算されます。</p></section>
+<section class="panel"><h3>一次資料の入口</h3>${a.sources.map(([n,u,s])=>'<p>'+link(u,n)+'<br><small>'+esc(s)+'</small></p>').join('')}</section>`;
+}
+function bindAudit(){if(state.tab!=='audit')return;$('#auditSubsidies')?.addEventListener('click',()=>{fiscalKind='spendingNature';fiscalPage=0;setTab('alerts')});$('#auditParties')?.addEventListener('click',()=>{state.city='13105';$('#pref').value='';$('#search').value='';state.tab='parties';fillCities()})}
