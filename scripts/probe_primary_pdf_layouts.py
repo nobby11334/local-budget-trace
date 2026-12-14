@@ -12,6 +12,8 @@ def main():
             selected=[]
             for authority in ['fukuoka','akitakata','bunkyo']:selected.extend([d for d in docs if d['authority']==authority][:2])
         else:selected=docs[:3]
+        if category=='facility-evaluation':
+            selected=[d for d in docs if not any(k in d['label'] for k in ['一覧','ガイドライン','モニタリング','実施結果'])][:6]
         for d in selected:
             rec={k:d[k] for k in ['authority','category','url','label','sha256']}
             try:
@@ -20,10 +22,10 @@ def main():
                 with pdfplumber.open(io.BytesIO(b)) as pdf:
                     rec['pageCount']=len(pdf.pages)
                     rec['pages']=[]
-                    for i,p in enumerate(pdf.pages[:2],1):
+                    for i,p in enumerate(pdf.pages[:5],1):
                         # Preserve table cell layout and page evidence. Do not include raw receipt images.
                         tables=p.extract_tables()
-                        rec['pages'].append({'page':i,'text':(p.extract_text() or '')[:5000],'tables':[t[:25] for t in tables[:5]]})
+                        rec['pages'].append({'page':i,'text':(p.extract_text() or '')[:10000],'tables':[t[:45] for t in tables[:5]]})
                 rec['status']='candidate-layout'
             except Exception as e:rec.update(status='failed',error=str(e))
             out.append(rec)
