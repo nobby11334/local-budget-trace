@@ -1,0 +1,24 @@
+name: Nationwide primary source discovery
+on:
+  push:
+    branches: [feature/fiscal-alerts]
+    paths:
+      - scripts/discover_national_sources.py
+      - .github/workflows/national-sources.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  directory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/discover_national_sources.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nationwide-directory
+          path: probe-output/national-directory.json
