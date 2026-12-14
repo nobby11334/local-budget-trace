@@ -41,6 +41,8 @@ jobs:
         run: python scripts/auto_update.py
       - name: Import prefectural fiscal data
         run: python scripts/import_prefectural_finance.py
+      - name: Import historical municipal spending
+        run: python scripts/import_municipal_history.py
       - name: Check scripts and fiscal data
         run: |
           node --test tests/test_analytics.cjs tests/test_fiscal_alerts.cjs
