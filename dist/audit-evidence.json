@@ -1,0 +1,92 @@
+{
+  "checked": "2026-12-14",
+  "trips": [
+    {
+      "id": "fukuoka-483",
+      "name": "慶尚南道議会友好訪問",
+      "period": "2026-03-30～04-01",
+      "total": 2490000,
+      "members": 806000,
+      "staff": 443000,
+      "contract": 1241000,
+      "initial": 1250000,
+      "hotel": [
+        [
+          "議長",
+          42000,
+          42000
+        ],
+        [
+          "議員",
+          31750,
+          29000
+        ],
+        [
+          "職員",
+          31750,
+          26000
+        ]
+      ],
+      "url": "https://www.gikai.pref.fukuoka.lg.jp/uploaded/attachment/483.pdf",
+      "page": 1
+    },
+    {
+      "id": "fukuoka-480",
+      "name": "ハワイ州議会友好訪問",
+      "period": "2026-01-19～01-23",
+      "total": 10600000,
+      "members": 5694000,
+      "staff": 1576000,
+      "contract": 3330000,
+      "initial": 1730000,
+      "hotel": [
+        [
+          "副議長",
+          77800,
+          78000
+        ],
+        [
+          "議員",
+          72300,
+          54000
+        ],
+        [
+          "職員",
+          72300,
+          49000
+        ]
+      ],
+      "url": "https://www.gikai.pref.fukuoka.lg.jp/uploaded/attachment/480.pdf",
+      "page": 1
+    }
+  ],
+  "sources": [
+    [
+      "都道府県財政（47団体）",
+      "https://www.digital.go.jp/resources/japandashboard/prefectural-finance",
+      "公式統計へのリンク。数値の内部取込未検証"
+    ],
+    [
+      "福岡県議会・海外活動",
+      "https://www.gikai.pref.fukuoka.lg.jp/site/diplomacy/report-2.html",
+      "訪問別報告・経費"
+    ],
+    [
+      "福岡県議会・政務活動費",
+      "https://www.gikai.pref.fukuoka.lg.jp/site/oshirase/seimukatsudouhi.html",
+      "会派別収支報告"
+    ],
+    [
+      "安芸高田市・会議録",
+      "https://www.akitakata.jp/ja/parliament/gikai201/",
+      "議事録・予算決算審査"
+    ],
+    [
+      "安芸高田市・議会",
+      "https://www.akitakata.jp/ja/parliament/",
+      "議員名簿・議長交際費・政務活動費"
+    ]
+  ],
+  "relationships": [],
+  "facilities": []
+}
