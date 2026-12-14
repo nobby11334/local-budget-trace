@@ -43,6 +43,7 @@ jobs:
       - run: python scripts/probe_fiscal_sources.py
       - run: python -m pip install openpyxl
       - run: python scripts/probe_historical_workbooks.py
+      - run: python scripts/collect_primary_sources.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
