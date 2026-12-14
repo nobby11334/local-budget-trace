@@ -60,3 +60,12 @@ for s in latest['sources'].values():
     assert len(s['sha256'])==64 and s['url'].startswith('https://')
 assert (root/'latest.js').is_file()
 print('Validated FY2025: 1,741 national ratio records across 47 prefectures and 101 provisional settlement totals.')
+
+# Verify manually transcribed evidence without summing distinct accounting scopes.
+audit=json.loads((root/'audit-evidence.json').read_text())
+assert len({t['id'] for t in audit['trips']})==len(audit['trips'])
+for t in audit['trips']:
+    assert t['total']==t['members']+t['staff']+t['contract']
+    assert t['initial']>0 and t['url'].startswith('https://www.gikai.pref.fukuoka.lg.jp/')
+    assert all(v>=0 and b>0 for _,v,b in t['hotel'])
+assert (root/'audit.js').is_file() and (root/'fiscal-alerts.js').is_file()
