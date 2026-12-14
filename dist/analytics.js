@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const id='G-YR559ZB1GS',key='budget-trace-analytics-disabled',production=location.hostname==='nobby11334.github.io'&&location.pathname.startsWith('/local-budget-trace/');
- const names={alerts:'全国支出アラート',council:'議会会計',audit:'財政監査・一次資料',overview:'まちの財政',latest:'2025年度速報',tree:'支出ツリー',parties:'事業・契約・支払先',national:'国から地域へ',trace:'財源から成果へ',compare:'自治体を比べる',sources:'出典と接続状況',municipality_picker:'自治体を選択'};
+ const names={prefFinance:'都道府県財政',alerts:'全国支出アラート',council:'議会会計',audit:'財政監査・一次資料',overview:'まちの財政',latest:'2025年度速報',tree:'支出ツリー',parties:'事業・契約・支払先',national:'国から地域へ',trace:'財源から成果へ',compare:'自治体を比べる',sources:'出典と接続状況',municipality_picker:'自治体を選択'};
  let initialized=false,lastKey='';
  function disabled(){try{return localStorage.getItem(key)==='true'}catch{return false}}
  window['ga-disable-'+id]=disabled();
@@ -20,9 +20,9 @@
   if(!production||disabled())return;
   let view=Object.hasOwn(names,input.view)?input.view:'overview';
   let code=/^\d{5}$/.test(input.city?.code||'')?input.city.code:'';
-  if(!code&&!['latest','national','sources','alerts','council','audit'].includes(view))view='municipality_picker';
+  if(!code&&!['latest','national','sources','alerts','council','audit','prefFinance'].includes(view))view='municipality_picker';
   if(['national','sources','municipality_picker'].includes(view))code='';
-  const year=view==='latest'?'2025':['national','alerts','council'].includes(view)?'2024':view==='sources'||view==='audit'||view==='municipality_picker'?'':view==='tree'&&input.treeMode==='ledger'?input.ledgerYear:input.year;
+  const year=view==='latest'?'2025':['national','alerts','council'].includes(view)?'2024':view==='sources'||view==='audit'||view==='prefFinance'||view==='municipality_picker'?'':view==='tree'&&input.treeMode==='ledger'?input.ledgerYear:input.year;
   const data={view_name:view,view_label:names[view],municipality_code:code||'all',prefecture:code?input.city.pref:'全国',fiscal_year:/^20\d{2}$/.test(year||'')?year:'',tree_mode:view==='tree'&&['ledger','purpose','nature'].includes(input.treeMode)?input.treeMode:''};
   const next=JSON.stringify(data);if(next===lastKey)return;
   lastKey=next;initialize();window.gtag('event','app_view',{...data,send_to:id});
