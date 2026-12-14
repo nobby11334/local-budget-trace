@@ -1,5 +1,5 @@
 """Discover official local-government sites from the MIC directory; bounded, robots-aware link indexing."""
-import json,re,urllib.request,urllib.parse,urllib.robotparser,time,unicodedata
+import csv,io,hashlib,json,re,urllib.request,urllib.parse,urllib.robotparser,time,unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
@@ -54,6 +54,37 @@ def main():
     assert len(authorities)==1788 and len({a['code'] for a in authorities})==1788
     result['authorities']=[{**a,'categories':{k:'not-searched' for k in PATTERNS}} for a in authorities]
     result['coverage']['expectedCategorySlots']=len(authorities)*len(PATTERNS)
+    # Official code-keyed open-data registry, not a guessed homepage mapping.
+    registry_page='https://www.digital.go.jp/resources/data_local_governments'
+    try:
+        links=parse(registry_page)
+        urls=list(dict.fromkeys(u for u,t in links if '全団体リスト' in t and 'CSV' in t and urllib.parse.urlparse(u).path.lower().endswith('.csv')))
+        assert len(urls)==1,urls
+        blob,actual=get(urls[0]);result['registry']={'url':actual,'sha256':hashlib.sha256(blob).hexdigest()}
+        try:txt=blob.decode('utf-8-sig')
+        except UnicodeDecodeError:txt=blob.decode('cp932')
+        rows=list(csv.reader(io.StringIO(txt)))
+        result['registry']['headers']=rows[:4]
+        print('REGISTRY_HEADER',json.dumps(rows[:4],ensure_ascii=False))
+        # Locate an unambiguous header; preserve all URL fields as candidates.
+        for i,row in enumerate(rows[:20]):
+            if any('団体コード' in v for v in row) and any('URL' in v.upper() for v in row):break
+        else:raise ValueError('registry header requires review')
+        header=rows[i];codecols=[j for j,v in enumerate(header) if '団体コード' in v]
+        assert len(codecols)==1
+        idx={a['code']:a for a in result['authorities']}
+        for row in rows[i+1:]:
+            if len(row)<=codecols[0]:continue
+            code=row[codecols[0]].strip()
+            if not re.fullmatch(r'\d{5,6}',code):continue
+            a=idx.get(code[:5])
+            if not a:continue
+            urls=[v.strip() for v in row if v.strip().startswith(('https://','http://'))]
+            a.setdefault('registryUrls',[])
+            a['registryUrls']=sorted(set(a['registryUrls']+urls))
+        result['coverage']['registryMatched']=sum(bool(a.get('registryUrls')) for a in result['authorities'])
+    except Exception as e:result.setdefault('registry',{})['error']=str(e)
+    print('REGISTRY_COVERAGE',json.dumps(result['coverage'],ensure_ascii=False))
     out=ROOT/'probe-output';out.mkdir(exist_ok=True)
     (out/'national-directory.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({'directory':result['directory'],'candidateLinks':len(result['candidates']),'sample':result['candidates'][:30]},ensure_ascii=False,indent=2))
