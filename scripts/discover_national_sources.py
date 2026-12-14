@@ -82,6 +82,12 @@ def main():
             urls=[v.strip() for v in row if v.strip().startswith(('https://','http://'))]
             a.setdefault('registryUrls',[])
             a['registryUrls']=sorted(set(a['registryUrls']+urls))
+            fields=dict(zip(header,row))
+            a['officialOpenDataPage']=fields.get('自治体サイトのオープンデータページURL','').strip()
+            a['portals']=[{'url':fields.get(f'オープンデータ掲載サイトのURL{n}','').strip(),'name':fields.get(f'オープンデータ掲載サイトのURL{n}の名称',''),'description':fields.get(f'オープンデータ掲載サイトのURL{n}の概要','')} for n in range(1,4) if fields.get(f'オープンデータ掲載サイトのURL{n}','').strip()]
+            a['api']=fields.get('API有無','')
+            a['license']=fields.get('ライセンス','')
+            a['registryUpdated']=fields.get('更新日','')
         result['coverage']['registryMatched']=sum(bool(a.get('registryUrls')) for a in result['authorities'])
     except Exception as e:result.setdefault('registry',{})['error']=str(e)
     print('REGISTRY_COVERAGE',json.dumps(result['coverage'],ensure_ascii=False))
