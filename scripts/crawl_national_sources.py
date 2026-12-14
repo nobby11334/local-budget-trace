@@ -38,6 +38,8 @@ def paced(url):
         rp=robots_cache[origin]
         if not rp.can_fetch(UA,url):raise ValueError('robots disallows')
         delay=max(1.0,float(rp.crawl_delay(UA) or rp.crawl_delay('*') or 0))
+        rate=rp.request_rate(UA) or rp.request_rate('*')
+        if rate and rate.requests>0:delay=max(delay,rate.seconds/rate.requests)
         if delay>15:raise ValueError('crawl delay exceeds pilot limit')
         time.sleep(max(0,delay-(time.monotonic()-last_request.get(host,0))))
         try:return request(url)
@@ -48,12 +50,14 @@ def links(blob,base):
     except UnicodeDecodeError:t=blob.decode('cp932',errors='replace')
     p=Links();p.feed(t)
     return [(normurl(urllib.parse.urljoin(base,u)),' '.join(label.split())) for u,label in p.links if u]
-def crawl(a):
+def crawl(a, shared_hosts):
     rec={'code':a['code'],'name':a['name'],'pref':a['pref'],'categories':{k:'not-searched' for k in a['categories']},'pages':[],'documents':[],'errors':[]}
     seeds=[a.get('officialOpenDataPage','')]+[p['url'] for p in a.get('portals',[])]
     seeds=list(dict.fromkeys(u for u in seeds if u and official(u)))
+    rec['sharedPortals']=[u for u in seeds if urllib.parse.urlsplit(u).hostname in shared_hosts]
+    seeds=[u for u in seeds if urllib.parse.urlsplit(u).hostname not in shared_hosts]
     if not seeds:
-        rec['status']='no-approved-url';return rec
+        rec['status']='shared-portal-adapter-required' if rec['sharedPortals'] else 'no-approved-url';return rec
     # Shared portals are searched only from the registered page, never by guessing organization ownership.
     homes=set(urllib.parse.urlsplit(u).hostname for u in seeds)
     q=deque((u,0,[]) for u in seeds);seen=set();docs={}
@@ -84,7 +88,12 @@ def main():
     d=json.loads((ROOT/'probe-output/national-directory.json').read_text())
     authorities=[a for a in d['authorities'] if a['code'].startswith(args.pref)]
     assert authorities,args.pref
-    with ThreadPoolExecutor(max_workers=4) as pool:rows=list(pool.map(crawl,authorities))
+    owners={}
+    for a in d['authorities']:
+        for u in a.get('registryUrls',[]):
+            if official(u):owners.setdefault(urllib.parse.urlsplit(u).hostname,set()).add(a['code'])
+    shared_hosts={h for h,ids in owners.items() if len(ids)>1}
+    with ThreadPoolExecutor(max_workers=4) as pool:rows=list(pool.map(lambda a:crawl(a,shared_hosts),authorities))
     out={'prefCode':args.pref,'authorities':rows,'note':'登録公開先から最大8ページを探索。候補発見は帰属・年度・金額の確認を意味しない。未発見は非公表を意味しない。'}
     target=ROOT/'probe-output'/('national-crawl-'+args.pref+'.json')
     target.write_text(json.dumps(out,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
