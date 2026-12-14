@@ -7,6 +7,7 @@ from discover_national_sources import ROOT,UA,official,classify,Links
 import argparse
 MAX_PAGES=8
 MAX_DOCS=60
+NAV=re.compile(r'トップページ|ホーム|市政情報|町政情報|村政情報|県政情報|行政情報|情報公開|オープンデータ|サイトマップ|財政|議会|組織|過去|年度|バックナンバー|次へ|一覧')
 LIMIT=4_000_000
 DOCUMENT=re.compile(r'\.(pdf|xlsx|xls|csv|ods|zip)(?:$|\?)',re.I)
 locks={};guard=threading.Lock();robots_cache={};last_request={}
@@ -50,8 +51,9 @@ def links(blob,base):
     except UnicodeDecodeError:t=blob.decode('cp932',errors='replace')
     p=Links();p.feed(t)
     return [(normurl(urllib.parse.urljoin(base,u)),' '.join(label.split())) for u,label in p.links if u]
-def crawl(a, shared_hosts):
-    rec={'code':a['code'],'name':a['name'],'pref':a['pref'],'categories':{k:'not-searched' for k in a['categories']},'pages':[],'documents':[],'errors':[]}
+def crawl(a, shared_hosts, mode='pilot'):
+    max_pages,max_docs,max_depth=(120,3000,6) if mode=='bootstrap' else (8,60,2)
+    rec={'code':a['code'],'name':a['name'],'pref':a['pref'],'categories':{k:'not-searched' for k in a['categories']},'pages':[],'documents':[],'errors':[],'mode':mode}
     seeds=[a.get('officialOpenDataPage','')]+[p['url'] for p in a.get('portals',[])]
     seeds=list(dict.fromkeys(u for u in seeds if u and official(u)))
     rec['sharedPortals']=[u for u in seeds if urllib.parse.urlsplit(u).hostname in shared_hosts]
@@ -60,8 +62,11 @@ def crawl(a, shared_hosts):
         rec['status']='shared-portal-adapter-required' if rec['sharedPortals'] else 'no-approved-url';return rec
     # Shared portals are searched only from the registered page, never by guessing organization ownership.
     homes=set(urllib.parse.urlsplit(u).hostname for u in seeds)
-    q=deque((u,0,[]) for u in seeds);seen=set();docs={}
-    while q and len(seen)<MAX_PAGES:
+    if mode=='bootstrap':
+        roots=[urllib.parse.urlunsplit((urllib.parse.urlsplit(u).scheme,urllib.parse.urlsplit(u).netloc,'/','','')) for u in seeds]
+        seeds=list(dict.fromkeys(seeds+roots))
+    q=deque((u,0,[]) for u in seeds);seen=set();docs={};doc_limit=False
+    while q and len(seen)<max_pages:
         url,depth,inherited=q.popleft()
         if url in seen:continue
         seen.add(url)
@@ -74,17 +79,21 @@ def crawl(a, shared_hosts):
                 if not official(u) or urllib.parse.urlsplit(u).hostname not in homes:continue
                 cats=classify(label) or inherited
                 if DOCUMENT.search(u):
-                    if cats and len(docs)<MAX_DOCS:docs.setdefault(u,{'url':u,'label':label,'categories':cats,'index':actual,'status':'candidate','attribution':'registry-entry-context-unverified'})
-                elif depth<2 and classify(label) and u not in seen:
+                    if cats:
+                        if u not in docs and len(docs)>=max_docs:doc_limit=True
+                        else:docs.setdefault(u,{'url':u,'label':label,'categories':cats,'index':actual,'status':'candidate','attribution':'registry-entry-context-unverified'})
+                elif depth<max_depth and (classify(label) or (mode=='bootstrap' and (NAV.search(label) or (inherited and re.search(r'令和|平成|20\d{2}|\d+年度|次へ|一覧',label))))) and u not in seen:
                     q.append((u,depth+1,cats))
         except Exception as e:rec['errors'].append({'url':url,'error':str(e)})
     rec['documents']=list(docs.values())
+    rec['remainingFrontier']=[{'url':u,'depth':d,'categories':c} for u,d,c in q if u not in seen]
+    rec['limits']={'pages':max_pages,'documents':max_docs,'depth':max_depth,'pageLimitReached':bool(rec['remainingFrontier']),'documentLimitReached':doc_limit}
     for cat in rec['categories']:
         rec['categories'][cat]='candidate-found' if any(cat in d['categories'] for d in rec['documents']) else 'searched-no-candidate' if rec['pages'] else 'access-failed'
     rec['status']='searched' if rec['pages'] else 'access-failed'
     return rec
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--pref',required=True);args=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--pref',required=True);p.add_argument('--mode',choices=['pilot','bootstrap'],default='pilot');args=p.parse_args()
     d=json.loads((ROOT/'probe-output/national-directory.json').read_text())
     authorities=[a for a in d['authorities'] if a['code'].startswith(args.pref)]
     assert authorities,args.pref
@@ -93,8 +102,8 @@ def main():
         for u in a.get('registryUrls',[]):
             if official(u):owners.setdefault(urllib.parse.urlsplit(u).hostname,set()).add(a['code'])
     shared_hosts={h for h,ids in owners.items() if len(ids)>1}
-    with ThreadPoolExecutor(max_workers=4) as pool:rows=list(pool.map(lambda a:crawl(a,shared_hosts),authorities))
-    out={'prefCode':args.pref,'authorities':rows,'note':'登録公開先から最大8ページを探索。候補発見は帰属・年度・金額の確認を意味しない。未発見は非公表を意味しない。'}
+    with ThreadPoolExecutor(max_workers=4) as pool:rows=list(pool.map(lambda a:crawl(a,shared_hosts,args.mode),authorities))
+    out={'prefCode':args.pref,'authorities':rows,'note':'登録公開先を限定巡回。上限到達・残存探索先を記録。候補発見は帰属・年度・金額の確認を意味しない。未発見は非公表を意味しない。'}
     target=ROOT/'probe-output'/('national-crawl-'+args.pref+'.json')
     target.write_text(json.dumps(out,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     print(json.dumps({'prefCode':args.pref,'authorities':len(rows),'statuses':dict(Counter(r['status'] for r in rows)),'pages':sum(len(r['pages']) for r in rows),'documentCandidates':sum(len(r['documents']) for r in rows)},ensure_ascii=False))
