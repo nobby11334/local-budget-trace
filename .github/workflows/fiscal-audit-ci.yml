@@ -1,0 +1,92 @@
+name: Fiscal audit validation and source discovery
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/fiscal-alerts]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements-update.txt
+      - run: python -m unittest discover -s tests -v
+      - run: node --test tests/test_*.cjs
+      - run: for script in dist/*.js; do node --check "$script" || exit 1; done
+      - run: python scripts/import_prefectural_finance.py
+      - run: python scripts/import_municipal_history.py
+      - run: python scripts/validate_site.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prefectural-finance-validated
+          path: |
+            dist/prefectural-finance.json
+            dist/municipal-history.json
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/probe_fiscal_sources.py
+      - run: python -m pip install openpyxl
+      - run: python scripts/probe_historical_workbooks.py
+      - run: python scripts/collect_primary_sources.py
+      - run: python -m pip install pdfplumber
+      - run: python scripts/probe_primary_pdf_layouts.py
+      - run: python scripts/probe_facility_fy2024.py
+      - run: python scripts/import_chair_expenses.py
+      - run: cp probe-output/primary-source-catalog.json probe-output/chair-expenses.json dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: primary-catalog-for-site
+          path: |
+            dist/primary-source-catalog.json
+            dist/chair-expenses.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fiscal-source-discovery
+          path: probe-output/
+          if-no-files-found: warn
+  browser:
+    needs: [validate, discover]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: prefectural-finance-validated
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: primary-catalog-for-site
+          path: dist
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory dist > /tmp/budget-http.log 2>&1 &
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8000/ >/dev/null && break; sleep 1; done
+          node tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-smoke
+          path: audit-mobile.png
+          if-no-files-found: ignore

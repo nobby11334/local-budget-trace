@@ -39,9 +39,18 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Fetch official sources and stage verified updates
         run: python scripts/auto_update.py
+      - name: Import prefectural fiscal data
+        run: python scripts/import_prefectural_finance.py
+      - name: Import historical municipal spending
+        run: python scripts/import_municipal_history.py
+      - name: Collect primary evidence catalog
+        run: |
+          python scripts/collect_primary_sources.py
+          python scripts/import_chair_expenses.py
+          cp probe-output/primary-source-catalog.json probe-output/chair-expenses.json dist/
       - name: Check scripts and fiscal data
         run: |
-          node --test tests/test_analytics.cjs
+          node --test tests/test_analytics.cjs tests/test_fiscal_alerts.cjs
           for script in dist/*.js; do node --check "$script"; done
           python scripts/validate_site.py
       - name: Record verified snapshot and source check

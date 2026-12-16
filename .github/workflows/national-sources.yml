@@ -1,0 +1,76 @@
+name: Nationwide primary source discovery
+on:
+  push:
+    branches: [feature/fiscal-alerts]
+    paths:
+      - .github/workflows/national-sources.yml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'pilot or initial deep bootstrap'
+        type: choice
+        options: [bootstrap, pilot]
+        default: bootstrap
+permissions:
+  contents: read
+jobs:
+  directory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/discover_national_sources.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nationwide-directory
+          path: probe-output/national-directory.json
+  crawl:
+    needs: directory
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        pref: ['01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16','17','18','19','20','21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','41','42','43','44','45','46','47']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: nationwide-directory
+          path: probe-output
+      - run: python scripts/crawl_national_sources.py --pref "${{ matrix.pref }}" --mode "${{ inputs.mode || 'bootstrap' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nationwide-crawl-${{ matrix.pref }}
+          path: probe-output/national-crawl-*.json
+  aggregate:
+    if: always() && needs.directory.result == 'success'
+    needs: [directory, crawl]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: nationwide-directory
+          path: probe-output
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: nationwide-crawl-*
+          path: probe-output
+      - run: python scripts/aggregate_national_sources.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nationwide-coverage
+          path: probe-output/national-coverage.json
